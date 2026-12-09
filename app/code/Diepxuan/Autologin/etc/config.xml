@@ -9,8 +9,9 @@
     <default>
         <diepxuan_autologin>
             <autologin>
-                <enable>1</enable>
-                <username>admin</username>
+                <enable>0</enable>
+                <username></username>
+                <allowed_ips></allowed_ips>
             </autologin>
             <security>
                 <session_lifetime>5184000</session_lifetime>

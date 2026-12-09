@@ -25,6 +25,13 @@
                         <field id="enable">1</field>
                     </depends>
                 </field>
+                <field id="allowed_ips" translate="label" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Allowed Client IPs</label>
+                    <comment>Comma or newline separated list of client IPs allowed to use autologin. Leave empty to deny all. Autologin only works while Magento runs in developer mode.</comment>
+                    <depends>
+                        <field id="enable">1</field>
+                    </depends>
+                </field>
             </group>
         </section>
     </system>

@@ -31,7 +31,18 @@ bin/magento setup:upgrade && bin/magento setup:static-content:deploy
 
 ### Step 2: General configuration
 
-`Login to Magento admin > Stores > Configuration > DIEPXUAN > Auto Login > Enable Autologin in Admin > Choose Yes to enable the module.`
+`Login to Magento admin > Stores > Configuration > DIEPXUAN > Auto Login`
+
+- **Enable Autologin in Admin**: disabled by default.
+- **Admin account**: the admin user to sign in as.
+- **Allowed Client IPs**: comma or newline separated list of client IPs allowed to use autologin. Leave empty to deny every request.
+
+Autologin only runs when **all** of the following are true:
+
+1. The module is enabled in configuration.
+2. Magento runs in `developer` mode (`MAGE_MODE=developer`).
+3. The request comes from a client IP on the allow list.
+4. The configured admin account exists, is active and has a role assigned.
 
 After you finish configuring, save and clear the cache.
 Run the following command:
