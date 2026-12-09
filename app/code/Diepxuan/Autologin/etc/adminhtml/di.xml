@@ -9,7 +9,4 @@
     <type name="Magento\Backend\Model\Auth">
         <plugin name="Autologin/Authentication/Backend" type="Diepxuan\Autologin\Plugin\Backend\Model\Auth" />
     </type>
-   <type name="Magento\User\Model\User">
-        <plugin name="Autologin/Authentication/User" type="Diepxuan\Autologin\Plugin\User\Model\User" />
-    </type>
 </config>

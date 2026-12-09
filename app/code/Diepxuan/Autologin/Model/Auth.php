@@ -17,6 +17,7 @@ use Magento\Backend\Helper\Data;
 use Magento\Backend\Model\Auth\StorageInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Request\Http;
+use Magento\Framework\App\State;
 use Magento\Framework\Data\Collection\ModelFactory;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\Exception\AuthenticationException;
@@ -33,9 +34,9 @@ use Psr\Log\LoggerInterface;
  */
 class Auth
 {
-    const ENABLE   = 'diepxuan_autologin/autologin/enable';
-    const USERNAME = 'diepxuan_autologin/autologin/username';
-    const ALLOWS   = 'diepxuan_autologin/autologin/allows';
+    const ENABLE      = 'diepxuan_autologin/autologin/enable';
+    const USERNAME    = 'diepxuan_autologin/autologin/username';
+    const ALLOWED_IPS = 'diepxuan_autologin/autologin/allowed_ips';
 
     /**
      * @var Context
@@ -91,10 +92,17 @@ class Auth
      */
     protected $_modelFactory;
 
+    /**
+     * @var State
+     */
+    protected $_appState;
+
     public function __construct(
-        Context $context
+        Context $context,
+        State $appState
     ) {
         $this->_context      = $context;
+        $this->_appState     = $appState;
         $this->_logger       = $context->getLogger();
         $this->_request      = $context->getRequest();
         $this->_eventManager = $context->getEventManager();
@@ -130,18 +138,23 @@ class Auth
     {
         try {
             $this->_initCredentialStorage();
-            $this->getCredentialStorage()->loadByUsername($this->getAdminUserName());
-            if ($this->getCredentialStorage()->getId()) {
-                $this->getAuth()->login($this->getCredentialStorage()->getUserName(), $this->getCredentialStorage()->getPassword());
+            $user = $this->getCredentialStorage();
+            $user->loadByUsername($this->getAdminUserName());
 
-                $this->_eventManager->dispatch(
-                    'backend_auth_user_login_success',
-                    ['user' => $this->getCredentialStorage()]
-                );
-            }
-            if (!$this->getAuthStorage()->getUser()) {
+            if (!$user->getId()
+                || '1' != $user->getIsActive()
+                || !$user->hasAssigned2Role($user->getId())
+            ) {
                 self::throwException(__('You did not sign in correctly or your account is temporarily disabled.'));
             }
+
+            $this->getAuthStorage()->setUser($user);
+            $this->getAuthStorage()->processLogin();
+
+            $this->_eventManager->dispatch(
+                'backend_auth_user_login_success',
+                ['user' => $user]
+            );
         } catch (PluginAuthenticationException $e) {
             $this->_eventManager->dispatch(
                 'backend_auth_user_login_failed',
@@ -158,28 +171,6 @@ class Auth
                 __($e->getMessage() ?: 'You did not sign in correctly or your account is temporarily disabled.')
             );
         }
-    }
-
-    /**
-     * Check if the current user account is active.
-     *
-     * @param bool $result
-     *
-     * @return bool
-     *
-     * @throws AuthenticationException
-     */
-    public function verifyIdentity(User $user, $result = false)
-    {
-        if (!$this->isEnable()) {
-            return $result;
-        }
-
-        if ($user->getUserName() === $this->getAdminUserName()) {
-            $result = true;
-        }
-
-        return $result;
     }
 
     /**
@@ -312,11 +303,41 @@ class Auth
             return false;
         }
 
-        $enable = $this->_coreConfig->getValue(self::ENABLE);
-        if (!$enable) {
+        if (!$this->_coreConfig->isSetFlag(self::ENABLE)) {
             return false;
         }
 
-        return true;
+        if (State::MODE_DEVELOPER !== $this->_appState->getMode()) {
+            $this->_logger->warning('Autologin skipped: Magento is not running in developer mode.');
+
+            return false;
+        }
+
+        if ('' === trim((string) $this->_coreConfig->getValue(self::USERNAME))) {
+            return false;
+        }
+
+        return $this->_isClientIpAllowed();
+    }
+
+    /**
+     * Check whether the current client IP is on the configured allow list.
+     */
+    protected function _isClientIpAllowed(): bool
+    {
+        $allowed = preg_split(
+            '/[\s,]+/',
+            trim((string) $this->_coreConfig->getValue(self::ALLOWED_IPS)),
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        );
+
+        if (empty($allowed)) {
+            $this->_logger->warning('Autologin skipped: no allowed client IPs configured.');
+
+            return false;
+        }
+
+        return in_array((string) $this->_request->getClientIp(), $allowed, true);
     }
 }
